@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Compteur Rise</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0e1b14">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{--bg:#0e1b14;--panel:#14271d;--line:#27442f;--text:#f2f5f0;--muted:#9db3a5;--ok:#4cc38a;--a1:#e8453c;--a2:#f0b04a;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column;gap:8px;padding:8px;overflow:hidden;user-select:none}
+button{font-family:inherit;cursor:pointer}
+.top{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.grp{display:flex;gap:6px}
+#wl{font-size:12px;color:var(--muted)}
+#wl.on{color:var(--ok)}
+.pill{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:20px;padding:8px 12px;font-size:14px;font-weight:600}
+.grid{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:8px}
+.panel{position:relative;background:var(--panel) center/cover no-repeat;border:1px solid var(--line);border-radius:16px;display:flex;flex-direction:column;justify-content:space-between;gap:4px;padding:8px;min-height:0;min-width:0;overflow:hidden;color:var(--text)}
+.panel.has{color:#fff}
+.trow{display:flex;align-items:center;gap:4px}
+.sp{width:34px;flex:none}
+.name{flex:1;min-width:0;background:transparent;border:0;border-bottom:1px dashed rgba(128,128,128,.7);color:inherit;font-size:15px;font-weight:700;text-align:center;padding:3px;text-shadow:0 1px 6px rgba(0,0,0,.6)}
+.panel:not(.has) .name,.panel:not(.has) .val{text-shadow:none}
+.nonames .name{visibility:hidden}
+.cam{width:34px;height:34px;flex:none;border-radius:50%;border:0;background:rgba(0,0,0,.4);font-size:16px;padding:0}
+.hint{flex:1;display:flex;align-items:center;justify-content:center;text-align:center;font-size:12px;color:var(--muted);padding:0 8px}
+.panel.has .hint{display:none}
+.ctr{display:flex;align-items:center;gap:4px}
+.val{flex:1;min-width:0;text-align:center;font-size:clamp(30px,6vh,44px);font-weight:800;font-variant-numeric:tabular-nums;text-shadow:0 2px 8px rgba(0,0,0,.6)}
+.rb{width:clamp(38px,6vh,46px);height:clamp(38px,6vh,46px);flex:none;border-radius:50%;border:2px solid var(--line);background:transparent;color:inherit;font-size:24px;font-weight:700;line-height:1;padding:0}
+.panel.has .rb{border-color:rgba(255,255,255,.55);background:rgba(0,0,0,.35)}
+.rb.p,.panel.has .rb.p{border:0;background:linear-gradient(135deg,var(--a1),var(--a2));color:#fff}
+.rb:active{transform:scale(.92)}
+.coinp{height:clamp(110px,19dvh,160px);flex:none;flex-direction:row;justify-content:space-around;align-items:center;padding:8px 12px}
+.coinwrap{perspective:600px;flex:none}
+.coin{width:clamp(80px,14dvh,112px);height:clamp(80px,14dvh,112px);border-radius:50%;border:3px solid #fff3c4;background:radial-gradient(circle at 35% 30%,#fff0b0,#d9a21f 70%,#9a6a0b) center/cover no-repeat;color:#5a3d00;font-weight:800;font-size:18px;display:flex;align-items:center;justify-content:center;padding:0}
+.coin.flip{animation:flip .9s ease-in-out}
+@keyframes flip{from{transform:rotateY(0)}to{transform:rotateY(1080deg)}}
+.coinside{display:flex;flex-direction:column;align-items:center;gap:8px}
+.go{border:0;border-radius:24px;padding:12px 28px;font-size:18px;font-weight:800;color:#2a1a00;background:linear-gradient(135deg,var(--a1),var(--a2))}
+.small{font-size:12px;color:var(--muted);background:none;border:0;text-decoration:underline;padding:2px}
+</style>
+</head>
+<body>
+<div class="top"><span id="wl">Écran : …</span><div class="grp"><button class="pill" id="tn" aria-label="Afficher ou masquer les noms">Aa</button><button class="pill" id="tb" aria-label="Couleur du fond">🎨</button><button class="pill" id="reset">↻ Nouvelle partie</button></div></div>
+<div class="grid" id="grid"></div>
+<div class="panel coinp">
+  <div class="coinwrap"><button class="coin" id="coin" aria-label="Lancer la pièce">?</button></div>
+  <div class="coinside">
+    <button class="go" id="go">Lancer</button>
+    <div><button class="small" id="imgF">Image face</button> · <button class="small" id="imgP">Image pile</button></div>
+  </div>
+</div>
+<input id="file" type="file" accept="image/*" hidden>
+<input id="bgc" type="color" style="position:absolute;opacity:0;pointer-events:none;width:0;height:0">
+<script>
+(function(){
+var KEY="rise-compteur-v2";
+function fresh(){return{cells:[
+ {name:"Invocateur 1",v:10,img:"",start:10},
+ {name:"Invocateur 2",v:10,img:"",start:10},
+ {name:"Éther",v:0,img:"",start:0},
+ {name:"Stock",v:0,img:"",start:0}],
+ coin:{face:"",pile:"",last:""},showNames:true,bg:"#0e1b14"};}
+var st=fresh();
+try{var raw=localStorage.getItem(KEY);if(raw){var o=JSON.parse(raw);if(o&&o.cells&&o.cells.length===4&&o.coin)st=o;}}catch(e){}
+if(st.showNames===undefined)st.showNames=true;
+if(!st.bg)st.bg="#0e1b14";
+function save(){try{localStorage.setItem(KEY,JSON.stringify(st));}catch(e){}}
+// Couleur du fond
+function hex(c){return[parseInt(c.substr(1,2),16),parseInt(c.substr(3,2),16),parseInt(c.substr(5,2),16)];}
+function mix(c,w,t){return"rgb("+hex(c).map(function(x){return Math.round(x*(1-t)+w*t);}).join(",")+")";}
+function theme(){
+ var c=st.bg,a=hex(c),L=(0.299*a[0]+0.587*a[1]+0.114*a[2])/255,s=document.documentElement.style,li=L>0.6;
+ s.setProperty("--bg",c);
+ s.setProperty("--panel",mix(c,li?0:255,li?0.1:0.12));
+ s.setProperty("--line",mix(c,li?0:255,li?0.25:0.3));
+ s.setProperty("--text",li?"#14171a":"#f2f5f0");
+ s.setProperty("--muted",li?"#41504a":"#9db3a5");
+ s.setProperty("--ok",li?"#1b7a4b":"#4cc38a");
+}
+var bgc=document.getElementById("bgc");bgc.value=st.bg;
+document.getElementById("tb").onclick=function(){bgc.click();};
+bgc.oninput=function(){st.bg=bgc.value;theme();};
+bgc.onchange=function(){st.bg=bgc.value;theme();save();};
+theme();
+// Cadrans
+var grid=document.getElementById("grid"),file=document.getElementById("file"),target=null,els=[];
+function paint(i){var c=st.cells[i],e=els[i];e.val.textContent=c.v;
+ if(c.img){e.p.classList.add("has");e.p.style.backgroundImage="linear-gradient(rgba(0,0,0,.45),rgba(0,0,0,0) 32%,rgba(0,0,0,0) 58%,rgba(0,0,0,.55)),url("+c.img+")";}
+ else{e.p.classList.remove("has");e.p.style.backgroundImage="";}}
+st.cells.forEach(function(c,i){
+ var s=document.createElement("section");s.className="panel";
+ s.innerHTML='<div class="trow"><span class="sp"></span><input class="name" maxlength="24" aria-label="Nom"><button class="cam" aria-label="Changer l’image">📷</button></div><div class="hint">Ajoute une image avec 📷</div><div class="ctr"><button class="rb" aria-label="Moins">−</button><span class="val"></span><button class="rb p" aria-label="Plus">+</button></div>';
+ var nm=s.querySelector(".name");nm.value=c.name;nm.oninput=function(){c.name=nm.value;save();};
+ var bs=s.querySelectorAll(".rb");
+ els[i]={p:s,val:s.querySelector(".val")};
+ bs[0].onclick=function(){c.v=Math.max(0,c.v-1);paint(i);save();};
+ bs[1].onclick=function(){c.v+=1;paint(i);save();};
+ s.querySelector(".cam").onclick=function(){target={kind:"cell",i:i};file.click();};
+ grid.appendChild(s);paint(i);
+});
+function showN(){grid.classList.toggle("nonames",!st.showNames);}
+document.getElementById("tn").onclick=function(){st.showNames=!st.showNames;showN();save();};
+showN();
+// Pièce
+var coin=document.getElementById("coin");
+function paintCoin(){var l=st.coin.last,im=l==="face"?st.coin.face:l==="pile"?st.coin.pile:"";
+ coin.style.backgroundImage=im?"url("+im+")":"";
+ coin.textContent=im?"":(l==="face"?"FACE":l==="pile"?"PILE":"?");}
+function flip(){
+ var a=new Uint8Array(1);(window.crypto||{getRandomValues:function(x){x[0]=Math.random()*256;}}).getRandomValues(a);
+ var r=(a[0]&1)?"face":"pile";
+ coin.classList.remove("flip");void coin.offsetWidth;coin.classList.add("flip");
+ setTimeout(function(){st.coin.last=r;paintCoin();save();},450);
+}
+document.getElementById("go").onclick=flip;coin.onclick=flip;
+document.getElementById("imgF").onclick=function(){target={kind:"face"};file.click();};
+document.getElementById("imgP").onclick=function(){target={kind:"pile"};file.click();};
+paintCoin();
+// Choix d’image
+file.onchange=function(){
+ var f=file.files&&file.files[0],t=target;if(!f||!t)return;
+ var r=new FileReader();
+ r.onload=function(){var im=new Image();im.onload=function(){
+  var c=document.createElement("canvas"),x=c.getContext("2d");
+  if(t.kind==="cell"){var k=Math.min(1,700/Math.max(im.width,im.height)),W=Math.round(im.width*k),H=Math.round(im.height*k);c.width=W;c.height=H;x.drawImage(im,0,0,W,H);}
+  else{var m=Math.min(im.width,im.height);c.width=c.height=160;x.drawImage(im,(im.width-m)/2,(im.height-m)/2,m,m,0,0,160,160);}
+  var d=c.toDataURL("image/jpeg",0.8);
+  if(t.kind==="cell"){st.cells[t.i].img=d;paint(t.i);}
+  else{st.coin[t.kind]=d;paintCoin();}
+  save();};im.src=r.result;};
+ r.readAsDataURL(f);file.value="";
+};
+// Nouvelle partie
+var rs=document.getElementById("reset");
+rs.onclick=function(){
+ if(!rs.dataset.ask){rs.dataset.ask="1";rs.textContent="Confirmer ?";setTimeout(function(){delete rs.dataset.ask;rs.textContent="↻ Nouvelle partie";},3000);return;}
+ delete rs.dataset.ask;rs.textContent="↻ Nouvelle partie";
+ st.cells.forEach(function(c,i){c.v=c.start;paint(i);});st.coin.last="";paintCoin();save();
+};
+// Écran toujours allumé
+var wl=null,wlEl=document.getElementById("wl");
+function show(on){wlEl.textContent=on?"Écran allumé":"Veille possible";wlEl.className=on?"on":"";}
+async function lock(){
+ if(!("wakeLock" in navigator)){show(false);return;}
+ try{wl=await navigator.wakeLock.request("screen");show(true);wl.addEventListener("release",function(){show(false);});}catch(e){show(false);}
+}
+lock();
+document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible")lock();});
+document.addEventListener("pointerdown",function(){if(!wl||wl.released)lock();});
+})();
+</script>
+<script>
+if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){});});}
+</script>
+</body>
+</html>
